@@ -5,8 +5,7 @@ Sales Alert Notification Module
 Monitors sales thresholds and sends alerts when KPIs fall outside
 expected ranges. Used by the operations team for real-time awareness.
 
-⚠️  POLICY 2 VIOLATIONS: Contains a hardcoded email address and
-    a database connection string with credentials.
+Configuration (email recipient, DB URL) is read from environment variables.
 """
 
 import os
@@ -14,11 +13,11 @@ from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
 
-# Policy 2 violation: hardcoded email address
-ALERT_RECIPIENT = "sales-ops@acme-corp.com"
+# Read alert recipient from environment; no hardcoded default.
+ALERT_RECIPIENT = os.environ["SALES_ALERT_RECIPIENT"]
 
-# Policy 2 violation: hardcoded database connection string
-METRICS_DB_URL = "jdbc:postgresql://10.0.1.50:5432/sales_metrics"
+# Read database connection string from environment; no hardcoded default.
+METRICS_DB_URL = os.environ["SALES_METRICS_DB_URL"]
 
 
 def check_revenue_threshold(daily_summary: DataFrame,
@@ -118,6 +117,6 @@ def send_alert(message: str) -> None:
     In production, this would integrate with an email or Slack
     notification service.
     """
-    # Policy 2 violation: using hardcoded email
+    # Send alert to the configured recipient
     print(f"📧 Sending alert to {ALERT_RECIPIENT}")
     print(message)

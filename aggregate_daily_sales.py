@@ -5,9 +5,8 @@ Daily Sales Aggregation Pipeline
 Reads raw point-of-sale transaction data, computes daily/weekly/monthly
 aggregations, and writes summary tables for the BI team.
 
-⚠️  POLICY 2 VIOLATIONS: This file contains hardcoded S3 paths and
-    a database connection string with embedded credentials.
-⚠️  POLICY 4 VIOLATION: Writes output in Parquet format instead of Delta.
+All data paths are read from Spark configuration at runtime.
+Output is written in Delta format.
 """
 
 from pyspark.sql import DataFrame
@@ -17,10 +16,10 @@ from pyspark.sql import functions as F
 def load_transactions(spark) -> DataFrame:
     """Load raw POS transactions from the data lake.
 
-    Note: The source path should come from configuration, not hardcoded.
+    The source path is read from Spark config key
+    ``spark.sales_analytics.transactions_path``.
     """
-    # Policy 2 violation: hardcoded S3 path
-    raw_path = "s3://acme-data-lake/raw/pos/transactions/"
+    raw_path = spark.conf.get("spark.sales_analytics.transactions_path")
     return spark.read.format("delta").load(raw_path)
 
 
@@ -29,9 +28,11 @@ def load_product_catalog(spark) -> DataFrame:
 
     Joins transaction data with product metadata for category-level
     aggregations in downstream reporting.
+
+    The catalog path is read from Spark config key
+    ``spark.sales_analytics.product_catalog_path``.
     """
-    # Policy 2 violation: hardcoded ABFSS path
-    catalog_path = "abfss://reference@acmestorage.dfs.core.windows.net/products/"
+    catalog_path = spark.conf.get("spark.sales_analytics.product_catalog_path")
     return spark.read.format("delta").load(catalog_path)
 
 
@@ -90,25 +91,21 @@ def compute_weekly_rollup(daily_df: DataFrame) -> DataFrame:
 def write_daily_summary(df: DataFrame, spark) -> None:
     """Persist daily sales summary for BI dashboards.
 
-    Note: Should use Delta format, not Parquet.
+    The output path is read from Spark config key
+    ``spark.sales_analytics.daily_summary_path``.
     """
-    # Policy 2 violation: hardcoded S3 output path
-    output_path = "s3://acme-data-lake/curated/sales/daily_summary/"
-
-    # Policy 4 violation: writing as Parquet instead of Delta
-    df.write.format("parquet").mode("overwrite").save(output_path)
+    output_path = spark.conf.get("spark.sales_analytics.daily_summary_path")
+    df.write.format("delta").mode("overwrite").save(output_path)
 
 
 def write_weekly_summary(df: DataFrame, spark) -> None:
     """Persist weekly sales rollup for executive reporting.
 
-    Note: Should use Delta format, not CSV.
+    The output path is read from Spark config key
+    ``spark.sales_analytics.weekly_summary_path``.
     """
-    # Policy 2 violation: hardcoded output path
-    output_path = "s3://acme-data-lake/curated/sales/weekly_summary/"
-
-    # Policy 4 violation: writing as CSV instead of Delta
-    df.write.format("csv").option("header", "true").mode("overwrite").save(output_path)
+    output_path = spark.conf.get("spark.sales_analytics.weekly_summary_path")
+    df.write.format("delta").mode("overwrite").save(output_path)
 
 
 def run_daily_aggregation(spark) -> None:
